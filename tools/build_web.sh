@@ -8,4 +8,3 @@ ${GODOT:-godot} --headless --import
 ${GODOT:-godot} --headless --export-release Web $OUT/index.html
 gzip -9 -n -c $OUT/index.wasm > $OUT/index.wasm.bin && rm $OUT/index.wasm
 cp web/manifest.json web/sw.js $OUT/
-printf '/ /game/ziveta/ 302\n' > public/_redirects
