@@ -2,35 +2,31 @@
 
 App in inglese, offline, senza login. Android, Godot.
 
-## Giochi
-| Gioco | Regola |
+## Giochi (16)
+| Gruppo | Giochi |
 |---|---|
-| Crowns | una corona per riga, colonna e colore; le corone non si toccano |
-| Sun & Moon | metà soli e metà lune per riga e colonna; mai tre uguali di fila |
-| Pixels | numeri sui bordi: colora le celle e scopri il disegno |
-| Trail | un unico percorso che tocca i numeri in ordine e riempie la griglia |
+| Sort | Water Sort, Bubble Sort, Nuts & Bolts, Hexa Sort |
+| Blocks | Wood Blocks, Unblock, Triple Tile, Arrows |
+| Logic | Sudoku, Crowns, Sun & Moon, Pixels |
+| Brain | Trail, Pipes, 2048, Mines |
 
-Ogni gioco ha un percorso a livelli e un puzzle del giorno. Ogni puzzle deve avere una sola soluzione.
+## Schermate
+Barra in basso: Home, Games, Daily, Pet. In alto: cuori, streak (apre un riquadro), impostazioni. Stile pixel art.
 
 ## Vite (in comune)
-- Massimo 5; una ricarica ogni 30 minuti.
+- Massimo 3 cuori; una ricarica ogni 30 minuti.
 - 3 errori in un livello = livello fallito = -1 vita.
 - Con un annuncio premiato: +1 vita.
 
 ## Pet (Ziv, nome modificabile)
-- Cibo e acqua da 0 a 100; cibo -4/ora, acqua -5/ora, calcolati anche ad app chiusa.
-- Entrambi sopra 60: +20% monete. Sotto 20: aspetto triste. Il pet non muore mai e non si perdono skin.
-
-| Oggetto | Effetto | Come si ottiene |
-|---|---|---|
-| Acqua | +30 acqua | gratis, 3 al giorno |
-| Kibble | +25 cibo | negozio (20 monete), regalo giornaliero |
-| Juice | +40 acqua | negozio (15 monete) |
-| Berry | +30 cibo, +10 acqua | crate di fine livello |
-| Star cake | riempie tutto | Star Crate del 7° giorno |
+- Cibo e acqua da 0 a 100; cibo -4/ora, acqua -5/ora, anche ad app chiusa.
+- Sotto 20: aspetto triste. Non muore mai e non si perdono skin.
+- Il cibo si ottiene da crate, sfide giornaliere e streak. Nessuna moneta.
+- Cibi: Water, Milk, Juice, Boba, Apple, Berry, Carrot, Bread, Cheese, Cookie, Fish, Sushi, Cake, Donut, Melon, Honey, Star treat.
+- Skin: Minty, Peach, Snow, Sunny, Berry, Scholar, King, Galaxy.
 
 ## Crate
-A ogni livello: monete, a volte cibo, a volte una skin. L'annuncio si sceglie PRIMA di aprire.
+A ogni livello: sempre cibo, a volte una skin. L'annuncio si sceglie PRIMA di aprire.
 
 | | Normale | Con annuncio | Star Crate |
 |---|---|---|---|
@@ -40,7 +36,7 @@ A ogni livello: monete, a volte cibo, a volte una skin. L'annuncio si sceglie PR
 | Epica | 3% | 14% | 32% |
 | Leggendaria | 0% | 1% | 8% |
 
-Skin doppia: diventa monete. Le probabilità sono mostrate in app.
+Skin doppia: diventa cibo raro. Le probabilità sono mostrate in app.
 
 ## Streak
 - Vale con almeno un puzzle risolto nel giorno.
