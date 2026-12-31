@@ -3,6 +3,7 @@ extends Puzzle
 var n := 5
 var marks := {}
 var path: Array = []
+var rewound := false
 
 func help() -> String:
 	return "Draw one path through 1, 2, 3... and fill every cell."
@@ -35,6 +36,8 @@ func build() -> void:
 	var count := clampi(n + 3 - level / 6, 4, 10)
 	for k in count:
 		marks[sol[int(round(k * (sol.size() - 1) / float(count - 1)))]] = k + 1
+	budget = 8
+	budget_name = "Rewinds"
 
 func valid_step(c: Vector2i) -> bool:
 	if path.is_empty():
@@ -51,13 +54,22 @@ func extend(c: Vector2i) -> void:
 		return
 	var at := path.find(c)
 	if at >= 0:
-		path = path.slice(0, at + 1)
+		if at < path.size() - 1:
+			path = path.slice(0, at + 1)
+			if not rewound:
+				rewound = true
+				spend()
 	elif valid_step(c):
 		path.append(c)
+		anim("p%d_%d" % [c.x, c.y], 0.2)
+		Snd.play("move", 0.8 + path.size() * 0.03)
+		if marks.has(c):
+			cheer(rect_of(board(n, n), c.x, c.y).get_center(), UI.YELLOW, 1.3)
 		if path.size() == n * n and marks.get(c, 0) == marks.size():
 			win()
 
 func press(p: Vector2) -> void:
+	rewound = false
 	extend(cell_at(board(n, n), p))
 
 func drag(p: Vector2) -> void:
@@ -65,8 +77,9 @@ func drag(p: Vector2) -> void:
 
 func actions() -> Array:
 	return [["Clear", func():
-		if not done:
+		if not done and not path.is_empty():
 			path = []
+			spend()
 			queue_redraw()]]
 
 func _draw() -> void:
@@ -76,7 +89,7 @@ func _draw() -> void:
 	draw_rect(Rect2(b.o, Vector2.ONE * b.c * n).grow(5), UI.INK)
 	for y in n:
 		for x in n:
-			tile(rect_of(b, x, y), Color("2fbf9f") if Vector2i(x, y) in path else Color("fff1d6"))
+			tile(grown(rect_of(b, x, y), bounce("p%d_%d" % [x, y])), Color("2fbf9f") if Vector2i(x, y) in path else Color("fff1d6"))
 	for k in range(1, path.size()):
 		draw_line(b.o + (Vector2(path[k - 1]) + Vector2(0.5, 0.5)) * b.c, b.o + (Vector2(path[k]) + Vector2(0.5, 0.5)) * b.c, Color("fff0b4"), b.c * 0.3)
 	for c in marks:

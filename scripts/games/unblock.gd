@@ -5,6 +5,8 @@ var pieces: Array = [] # {"h":bool,"len":int,"fix":int,"pos":int}
 var sel := -1
 var grab := 0.0
 var moves := 0
+var shown := {}
+var from_pos := 0
 
 func help() -> String:
 	return "Slide the blocks and drive the red one out to the right."
@@ -42,6 +44,7 @@ func build() -> void:
 		if best_d >= want:
 			break
 	pieces = best
+	budget = maxi(1, best_d) * 2 + 5
 
 func occupancy(ps: Array, state: Array, skip: int) -> Dictionary:
 	var occ := {}
@@ -115,6 +118,9 @@ func solve(ps: Array) -> int:
 
 func prect(b: Dictionary, p: Dictionary) -> Rect2:
 	var at := Vector2(p.pos, p.fix) if p.h else Vector2(p.fix, p.pos)
+	var i := pieces.find(p)
+	if shown.has(i):
+		at = Vector2(shown[i], p.fix) if p.h else Vector2(p.fix, shown[i])
 	var sz := Vector2(p.len, 1) if p.h else Vector2(1, p.len)
 	return Rect2(b.o + at * b.c, sz * b.c).grow(-3)
 
@@ -123,6 +129,8 @@ func press(q: Vector2) -> void:
 	for i in pieces.size():
 		if prect(b, pieces[i]).has_point(q):
 			sel = i
+			from_pos = pieces[i].pos
+			Snd.play("tap")
 			grab = (q.x if pieces[i].h else q.y)
 
 func drag(q: Vector2) -> void:
@@ -143,9 +151,25 @@ func drag(q: Vector2) -> void:
 		moves += 1
 
 func release(_q: Vector2) -> void:
+	if sel < 0:
+		return
+	var changed_pos: bool = pieces[sel].pos != from_pos
 	sel = -1
 	if pieces[0].pos == N - 2:
+		cheer(Vector2(size.x - 20, size.y / 2), UI.RED, 1.4)
 		win()
+	elif changed_pos:
+		Snd.play("move", 0.8)
+		spend()
+
+## I blocchi scivolano verso la nuova posizione.
+func _process(dt: float) -> void:
+	for i in pieces.size():
+		var v: float = shown.get(i, float(pieces[i].pos))
+		var nv := move_toward(v, pieces[i].pos, dt * 14.0)
+		if nv != v:
+			queue_redraw()
+		shown[i] = nv
 
 func _draw() -> void:
 	if not started:

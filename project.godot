@@ -8,6 +8,7 @@ config/icon="res://art/pet_mint.png"
 
 [autoload]
 S="*res://scripts/state.gd"
+Snd="*res://scripts/snd.gd"
 
 [display]
 window/size/viewport_width=390

@@ -4,6 +4,7 @@ const DIRS := [Vector2i(0,-1), Vector2i(1,0), Vector2i(0,1), Vector2i(-1,0)]
 var n := 5
 var grid := {}
 var mistakes := 0
+var flying := {}
 
 func help() -> String:
 	return "Tap an arrow to send it off. Its path must be clear."
@@ -43,20 +44,30 @@ func press(p: Vector2) -> void:
 	var d: int = grid[c]
 	grid.erase(c)
 	if clear_path(c, d):
+		var key := "f%d_%d" % [c.x, c.y]
+		flying[key] = [c, d]
+		anim(key, 0.35)
+		cheer(rect_of(board(n, n), c.x, c.y).get_center(), PAL[[4, 0, 7, 5][d]])
 		if grid.is_empty():
 			win()
 	else:
 		grid[c] = d
-		mistake.emit()
+		anim("shake", 0.3)
+		oops(rect_of(board(n, n), c.x, c.y).get_center())
 
 func _draw() -> void:
 	if not started:
 		return
 	var b := board(n, n)
 	draw_style_box(UI.box(Color("eae4ff"), 10, false), Rect2(b.o, Vector2.ONE * b.c * n).grow(6))
-	for c in grid:
-		var d: int = grid[c]
-		var r := rect_of(b, c.x, c.y)
+	var items: Array = grid.keys().map(func(c): return [c, grid[c], 0.0])
+	for key in flying:
+		if prog(key) < 1.0:
+			items.append([flying[key][0], flying[key][1], prog(key)])
+	for it in items:
+		var d: int = it[1]
+		var r := rect_of(b, it[0].x, it[0].y)
+		r.position += Vector2(DIRS[d]) * it[2] * it[2] * size.y
 		tile(r, PAL[[4, 0, 7, 5][d]])
 		var m := r.get_center()
 		var f := Vector2(DIRS[d])

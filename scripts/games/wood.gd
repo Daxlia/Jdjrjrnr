@@ -68,8 +68,13 @@ func place(i: int, at: Vector2i) -> void:
 			lines += 1
 			for y in N:
 				clear[y * N + k] = true
+	Snd.play("move")
 	for c in clear:
 		cells[c] = 0
+		Fx.burst(global_position + rect_of(bd(), c % N, c / N).get_center(), Color("ffd27a"), 5, 180)
+	if lines > 0:
+		Snd.play("pop", 1.0 + lines * 0.2)
+		Fx.word(global_position + Vector2(size.x / 2, size.y * 0.3), "COMBO x%d" % lines if lines > 1 else "CLEAR!", UI.YELLOW, 40)
 	score += lines * 10
 	note("%d / %d" % [mini(score, goal), goal])
 	if score >= goal:

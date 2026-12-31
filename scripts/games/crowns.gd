@@ -119,13 +119,17 @@ func press(p: Vector2) -> void:
 		return
 	if marks[i] == 0:
 		marks[i] = 1
+		anim("c%d" % i, 0.18)
+		Snd.play("move", 1.3)
 	elif sol[c.y] == c.x:
 		marks[i] = 2
+		anim("c%d" % i, 0.4)
+		cheer(rect_of(board(n, n), c.x, c.y).get_center(), UI.YELLOW, 1.2)
 		if marks.count(2) == n:
 			win()
 	else:
 		marks[i] = 0
-		mistake.emit()
+		oops(rect_of(board(n, n), c.x, c.y).get_center())
 
 func _draw() -> void:
 	if not started:
@@ -136,6 +140,6 @@ func _draw() -> void:
 		var r := rect_of(b, i % n, i / n)
 		tile(r, PAL[[2, 1, 6, 3, 4, 5, 7, 9][region[i]]])
 		if marks[i] == 1:
-			text(r, "x", int(b.c * 0.7))
+			text(r, "x", maxi(1, int(b.c * 0.7 * bounce("c%d" % i))))
 		elif marks[i] == 2:
-			draw_texture_rect(UI.tex("g_crowns"), r.grow(-3), false)
+			draw_texture_rect(UI.tex("g_crowns"), grown(r.grow(-3), bounce("c%d" % i)), false)

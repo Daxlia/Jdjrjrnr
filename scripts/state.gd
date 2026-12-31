@@ -19,7 +19,7 @@ func defaults() -> Dictionary:
 	return {"name":"Ziv","hearts":3,"heart_t":0,"food":80.0,"water":80.0,"pet_t":now(),
 		"inv":{"water":3,"apple":3,"cookie":2},"skins":["mint"],"skin":"mint","streak":0,"last_day":0,
 		"saves":3,"save_month":0,"levels":{},"last_game":"water","daily_day":0,"daily_done":[],
-		"cleared":0,"tutorial":false,"sound":true,"vibration":true,"gift_day":0}
+		"cleared":0,"tutorial":false,"sound":true,"music":true,"vibration":true,"gift_day":0}
 
 func load_game() -> void:
 	d = defaults()

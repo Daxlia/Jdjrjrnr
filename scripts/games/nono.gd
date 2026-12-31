@@ -97,15 +97,18 @@ func press(p: Vector2) -> void:
 		if val[i] == 2:
 			val[i] = 0
 		return
+	anim("p%d" % i, 0.25)
 	if cross:
 		val[i] = 2
+		Snd.play("move", 1.3)
 	elif sol[i] == 1:
 		val[i] = 1
+		cheer(rect_of(bd(), c.x, c.y, 1).get_center(), UI.RED, 1.1)
 		if range(n * n).all(func(k): return sol[k] != 1 or val[k] == 1):
 			win()
 	else:
 		val[i] = 2
-		mistake.emit()
+		oops(rect_of(bd(), c.x, c.y, 1).get_center())
 
 func _draw() -> void:
 	if not started:
@@ -117,7 +120,7 @@ func _draw() -> void:
 		var r := rect_of(b, i % n, i / n, 1)
 		draw_rect(r, UI.PAPER)
 		if val[i] == 1:
-			tile(r.grow(-2), UI.RED)
+			tile(grown(r.grow(-2), bounce("p%d" % i)), UI.RED)
 		elif val[i] == 2:
 			text(r, "x", int(b.c * 0.7), Color("8a7aa0"))
 	for k in n:

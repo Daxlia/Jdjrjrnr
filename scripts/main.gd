@@ -16,7 +16,13 @@ var daily := false
 var puzzle: Puzzle
 var mistakes := 0
 var status_label: Label
-var pet_node: TextureRect
+var pet_node: PetView
+var hearts_boxes: Array = []
+var bars_nodes: Array = []
+var food_counts := {}
+var ghost: TextureRect
+var ghost_id := ""
+var ghost_from := Vector2.ZERO
 
 func _ready() -> void:
 	get_window().size_changed.connect(fit, CONNECT_DEFERRED)
@@ -26,6 +32,7 @@ func _ready() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_TILE
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	add_child(Fx.new())
 	show_screen("home")
 	if not S.d.tutorial:
 		tutorial(0)
@@ -36,12 +43,97 @@ func fit() -> void:
 	var wide := float(w.size.x) / maxf(1.0, w.size.y) > 0.6
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if wide else Window.CONTENT_SCALE_ASPECT_EXPAND
 
-func _process(_dt: float) -> void:
-	# respiro del pet
-	if is_instance_valid(pet_node):
-		var k := 1.0 + sin(Time.get_ticks_msec() / 450.0) * 0.02
-		pet_node.pivot_offset = Vector2(pet_node.size.x / 2, pet_node.size.y)
-		pet_node.scale = Vector2(2.0 - k, k)
+## Trascinamento del cibo fino al pet.
+func _input(e: InputEvent) -> void:
+	if not is_instance_valid(ghost):
+		return
+	if e is InputEventMouseMotion:
+		ghost.global_position = e.position - ghost.size / 2
+		if is_instance_valid(pet_node) and pet_node.get_global_rect().grow(30).has_point(e.position):
+			pet_node.face("eat", 0.15)
+	elif e is InputEventMouseButton and not e.pressed:
+		drop_food(e.position)
+
+func grab_food(id: String, at: Vector2) -> void:
+	if int(S.d.inv.get(id, 0)) <= 0:
+		message("No %s yet" % id, "Food comes from level crates, daily challenges and your streak.", "f_" + id)
+		return
+	if is_instance_valid(ghost):
+		ghost.queue_free()
+	ghost_id = id
+	ghost_from = at
+	ghost = UI.icon("f_" + id, 72)
+	ghost.size = Vector2(72, 72)
+	ghost.z_index = 50
+	add_child(ghost)
+	ghost.global_position = at - ghost.size / 2
+	Snd.play("pop", 1.3)
+
+func drop_food(at: Vector2) -> void:
+	var g := ghost
+	var id := ghost_id
+	ghost = null
+	if not is_instance_valid(pet_node):
+		g.queue_free()
+		return
+	var on_pet := pet_node.get_global_rect().grow(30).has_point(at)
+	# un semplice tocco lancia il cibo al pet
+	var tapped := at.distance_to(ghost_from) < 16
+	var mouth := pet_node.global_position + pet_node.size * Vector2(0.5, 0.62)
+	var tw := create_tween()
+	if on_pet or tapped:
+		tw.tween_property(g, "global_position", mouth - g.size / 2, 0.3 if tapped else 0.1).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(g, "scale", Vector2.ZERO, 0.25)
+		tw.tween_callback(func():
+			g.queue_free()
+			eat(id))
+	else:
+		tw.tween_property(g, "global_position", ghost_from - g.size / 2, 0.2)
+		tw.tween_callback(g.queue_free)
+
+func eat(id: String) -> void:
+	if not S.feed(id) or not is_instance_valid(pet_node):
+		return
+	buzz()
+	Snd.play("eat")
+	pet_node.face("eat", 0.9)
+	var mouth := pet_node.global_position + pet_node.size * Vector2(0.5, 0.62)
+	Fx.burst(mouth, Color("ffd27a"), 14, 140)
+	var gain: Array = S.FOODS[id]
+	if gain[0] > 0:
+		Fx.word(mouth - Vector2(50, 40), "+%d food" % gain[0], Color("ffa53a"))
+	if gain[1] > 0:
+		Fx.word(mouth - Vector2(-50, 40), "+%d water" % gain[1], Color("7fd0ff"))
+	for it in bars_nodes:
+		if is_instance_valid(it[0]):
+			var v: float = S.d[it[2]]
+			create_tween().tween_property(it[0], "value", v, 0.6).set_trans(Tween.TRANS_QUAD)
+			it[1].text = "%d%%" % int(v)
+	if food_counts.has(id) and is_instance_valid(food_counts[id]):
+		food_counts[id].text = str(int(S.d.inv.get(id, 0)))
+	var p := pet_node
+	get_tree().create_timer(0.9).timeout.connect(func():
+		if is_instance_valid(p):
+			p.love())
+
+func food_slot(id: String, px: float) -> Button:
+	var c := Control.new()
+	var ic := UI.icon("f_" + id, px - 14)
+	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var n := int(S.d.inv.get(id, 0))
+	if n == 0:
+		ic.modulate = Color(0.5, 0.5, 0.5, 0.4)
+	c.add_child(ic)
+	var l := UI.label(str(n), 18)
+	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.offset_left = -20
+	l.offset_top = -20
+	c.add_child(l)
+	food_counts[id] = l
+	var b := UI.card(c, UI.PAPER, func(): pass, px)
+	b.button_down.connect(func(): grab_food(id, get_viewport().get_mouse_position()))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -62,8 +154,12 @@ func _enter_tree() -> void:
 # ---------- struttura ----------
 func show_screen(which: String) -> void:
 	S.tick()
+	var fresh := current != which
 	current = which
 	pet_node = null
+	hearts_boxes = []
+	bars_nodes = []
+	food_counts = {}
 	puzzle = null
 	close_overlay()
 	if is_instance_valid(page):
@@ -77,6 +173,11 @@ func show_screen(which: String) -> void:
 	add_child(page)
 	var v := UI.vbox(10)
 	page.add_child(v)
+	if fresh:
+		page.modulate.a = 0
+		var tw := page.create_tween().set_parallel()
+		tw.tween_property(page, "modulate:a", 1.0, 0.22)
+		tw.tween_property(page, "position:x", 0.0, 0.28).from(40.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	match which:
 		"home": home(v)
 		"games": games(v)
@@ -93,6 +194,7 @@ func hearts_row(px: float) -> HBoxContainer:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in S.MAX_HEARTS:
 		h.add_child(UI.icon("heart" if i < S.d.hearts else "heart_empty", px))
+	hearts_boxes.append(h)
 	return h
 
 func chip(content: Control, cb: Callable, w: float) -> Button:
@@ -146,8 +248,7 @@ func room(height: float, pet_px: float, low := false) -> Control:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
 	bg.clip_contents = true
 	frame.add_child(bg)
-	var pet := UI.icon("pet_" + S.d.skin, pet_px)
-	pet.size = Vector2(pet_px, pet_px)
+	var pet := PetView.new(pet_px)
 	pet.anchor_left = 0.5
 	pet.anchor_right = 0.5
 	pet.anchor_top = 1.0
@@ -156,8 +257,6 @@ func room(height: float, pet_px: float, low := false) -> Control:
 	pet.offset_right = pet_px / 2
 	pet.offset_top = -pet_px - 8
 	pet.offset_bottom = -8
-	if S.d.food < 20 or S.d.water < 20:
-		pet.modulate = Color(0.75, 0.75, 0.85)
 	frame.add_child(pet)
 	pet_node = pet
 	return frame
@@ -191,6 +290,7 @@ func bars() -> Control:
 		l.custom_minimum_size.x = 46
 		h.add_child(l)
 		v.add_child(h)
+		bars_nodes.append([bar, l, "food" if it[0] == "f_apple" else "water"])
 	return p
 
 func side_button(ic: String, t: String, cb: Callable, left: bool) -> Control:
@@ -210,7 +310,7 @@ func side_button(ic: String, t: String, cb: Callable, left: bool) -> Control:
 # ---------- schermate ----------
 func home(v: Control) -> void:
 	top_bar(v)
-	var r := room(400, 230)
+	var r := room(330, 210)
 	r.add_child(side_button("pet_king", "Skins", show_screen.bind("skins"), true))
 	r.add_child(side_button("crate", "Crates", func(): message("Crates", "Win a level to get a crate. Play 7 days in a row for the Star Crate.", "crate"), false))
 	var say := UI.panel()
@@ -219,10 +319,15 @@ func home(v: Control) -> void:
 	say.anchor_right = 0.5
 	say.offset_left = -70
 	say.offset_right = 70
-	say.offset_top = 96
+	say.offset_top = 70
 	r.add_child(say)
 	v.add_child(r)
 	v.add_child(bars())
+	var snacks := UI.hbox(8)
+	var owned: Array = S.FOODS.keys().filter(func(f): return int(S.d.inv.get(f, 0)) > 0)
+	for f in owned.slice(0, 5):
+		snacks.add_child(food_slot(f, 60))
+	v.add_child(snacks)
 	var last: String = S.d.last_game
 	var h := UI.hbox(12)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -283,28 +388,10 @@ func pet_screen(v: Control) -> void:
 	v.add_child(room(190, 150, true))
 	v.add_child(bars())
 	pet_tabs(v, 0)
+	v.add_child(UI.label("Drag food to your pet. Tap the pet to cuddle.", 17, UI.YELLOW))
 	var gr := UI.grid(5, 8)
 	for id in S.FOODS:
-		var n := int(S.d.inv.get(id, 0))
-		var c := Control.new()
-		var ic := UI.icon("f_" + id, 48)
-		ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		if n == 0:
-			ic.modulate = Color(0.5, 0.5, 0.5, 0.4)
-		c.add_child(ic)
-		var l := UI.label(str(n), 18)
-		l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		l.offset_left = -20
-		l.offset_top = -20
-		c.add_child(l)
-		var b := UI.card(c, UI.PAPER, func():
-			if S.feed(id):
-				buzz()
-				show_screen("pet")
-			else:
-				message("No %s yet" % id, "Food comes from level crates, daily challenges and your streak.", "f_" + id), 62)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gr.add_child(b)
+		gr.add_child(food_slot(id, 62))
 	v.add_child(gr)
 
 func skins_screen(v: Control) -> void:
@@ -364,7 +451,14 @@ func play_screen(v: Control) -> void:
 	puzzle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(puzzle)
 	var p := puzzle
-	p.changed.connect(func(): status_label.text = p.status)
+	p.changed.connect(func():
+		var parts: Array = []
+		if p.status != "":
+			parts.append(p.status)
+		if p.budget >= 0:
+			parts.append("%s: %d" % [p.budget_name, p.budget])
+		status_label.text = "    ".join(parts)
+		status_label.add_theme_color_override("font_color", UI.RED if p.budget >= 0 and p.budget <= 3 else UI.YELLOW))
 	p.won.connect(on_win)
 	p.lost.connect(on_lost)
 	p.mistake.connect(on_mistake)
@@ -380,7 +474,7 @@ func play_screen(v: Control) -> void:
 	if not is_instance_valid(p):
 		return
 	p.start(lv, seed_value)
-	for a in [["Restart", func(): show_screen("play")]] + p.actions():
+	for a in [["Restart", restart]] + p.actions():
 		var b := UI.button(a[0], UI.PAPER, a[1], 24, 52)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
@@ -389,20 +483,66 @@ func buzz() -> void:
 	if S.d.vibration:
 		Input.vibrate_handheld(40)
 
+## Ogni errore costa subito un cuore, che si rompe sullo schermo.
 func on_mistake() -> void:
 	mistakes += 1
-	buzz()
-	status_label.text = "Mistakes: %d / 3" % mistakes
-	if mistakes >= 3:
+	break_heart()
+	if S.d.hearts <= 0:
 		puzzle.done = true
-		on_lost()
+		await get_tree().create_timer(0.8).timeout
+		lost_popup("Out of hearts")
+
+func break_heart() -> void:
+	S.lose_heart()
+	buzz()
+	Snd.play("bad")
+	Fx.flash(Color(0.95, 0.2, 0.3, 0.45))
+	shake(page)
+	for box in hearts_boxes:
+		if not is_instance_valid(box) or box.get_child_count() <= S.d.hearts:
+			continue
+		var h: TextureRect = box.get_child(S.d.hearts)
+		var at: Vector2 = h.global_position + h.size / 2
+		h.texture = UI.tex("heart_empty")
+		Fx.burst(at, UI.RED, 24, 200)
+		Fx.icons(at, UI.tex("heart"), 1, 44)
+		Fx.word(at + Vector2(-20, 60), "-1", UI.RED, 40)
+
+func shake(n: Control) -> void:
+	var tw := n.create_tween()
+	for i in 6:
+		tw.tween_property(n, "position:x", (10.0 - i) * (1 if i % 2 == 0 else -1), 0.045)
+	tw.tween_property(n, "position:x", 0.0, 0.04)
+
+func restart() -> void:
+	if not is_instance_valid(puzzle) or not puzzle.touched or puzzle.done:
+		show_screen("play")
+		return
+	var v := popup()
+	v.add_child(UI.icon("heart", 80))
+	v.add_child(UI.label("Restart level?", 34))
+	v.add_child(UI.label("It costs 1 heart.", 22))
+	v.add_child(UI.button("RESTART", UI.RED, func():
+		close_overlay()
+		break_heart()
+		if S.d.hearts > 0:
+			show_screen("play")
+		else:
+			lost_popup("Out of hearts")))
+	v.add_child(UI.button("Keep playing", UI.GREEN, close_overlay))
 
 func on_lost() -> void:
-	buzz()
-	S.lose_heart()
+	var why := puzzle.reason
+	break_heart()
+	await get_tree().create_timer(0.8).timeout
+	lost_popup(why)
+
+func lost_popup(why: String) -> void:
 	var v := popup()
+	var sad := UI.icon("pet_%s_sad" % S.d.skin, 130)
+	v.add_child(sad)
 	v.add_child(hearts_row(44))
-	v.add_child(UI.label("Out of moves", 36))
+	v.add_child(UI.label(why, 36))
 	if S.d.hearts > 0:
 		v.add_child(UI.button("TRY AGAIN", UI.GREEN, func(): show_screen("play")))
 	v.add_child(UI.button("AD: +1 HEART", UI.YELLOW, func(): rewarded_ad(func():
@@ -423,7 +563,9 @@ func on_win() -> void:
 		S.d.levels[game_id] = S.level(game_id) + 1
 	S.d.cleared = int(S.d.cleared) + 1
 	S.save()
-	await get_tree().create_timer(0.5).timeout
+	Snd.play("win")
+	Fx.confetti()
+	await get_tree().create_timer(0.8).timeout
 	var v := popup()
 	v.add_child(UI.label("LEVEL CLEAR!", 44))
 	v.add_child(UI.icon("crate", 140))
@@ -431,6 +573,7 @@ func on_win() -> void:
 	v.add_child(UI.button("AD: BOOST CRATE (skin 35%)", UI.YELLOW, func(): rewarded_ad(open_crate.bind("boost", first_daily))))
 	v.add_child(UI.button("See all odds", UI.PAPER, odds_popup, 20, 40))
 
+## La cassa si apre con tre tocchi, sempre piu' forti.
 func open_crate(kind: String, first_daily: bool) -> void:
 	var loot := S.open_crate(kind)
 	var star := false
@@ -441,24 +584,73 @@ func open_crate(kind: String, first_daily: bool) -> void:
 	if first_daily and S.d.daily_done.size() == 4:
 		star = true
 	S.save()
-	show_loot(loot, func():
+	var next := func():
 		if star:
-			show_loot(S.open_crate("star"), after_level, "STAR CRATE!")
+			var extra := S.open_crate("star")
+			crate_taps("crate_star", func(): show_loot(extra, after_level, "STAR CRATE!"))
 		else:
-			after_level())
+			after_level()
+	crate_taps("crate", func(): show_loot(loot, next))
+
+func crate_taps(art: String, opened: Callable) -> void:
+	var v := popup()
+	var hint := UI.label("TAP THE CRATE!", 32)
+	v.add_child(hint)
+	var ic := UI.icon(art, 190)
+	ic.mouse_filter = Control.MOUSE_FILTER_STOP
+	v.add_child(ic)
+	var hits := [0]
+	ic.gui_input.connect(func(e):
+		if not (e is InputEventMouseButton and e.pressed) or hits[0] >= 3:
+			return
+		hits[0] += 1
+		buzz()
+		Snd.play("shake", 0.8 + hits[0] * 0.25)
+		var at: Vector2 = ic.global_position + ic.size / 2
+		Fx.burst(at, UI.YELLOW, 8 * hits[0], 120 + 60 * hits[0])
+		ic.pivot_offset = ic.size / 2
+		var tw := ic.create_tween()
+		for i in 5:
+			tw.tween_property(ic, "rotation", 0.09 * hits[0] * (1 if i % 2 == 0 else -1), 0.04)
+		tw.tween_property(ic, "rotation", 0.0, 0.04)
+		tw.parallel().tween_property(ic, "scale", Vector2.ONE * (1.0 + hits[0] * 0.08), 0.2)
+		if hits[0] == 3:
+			tw.tween_callback(func():
+				Snd.play("open")
+				Fx.flash(Color(1, 1, 0.85, 0.9))
+				Fx.burst(at, UI.YELLOW, 70, 380)
+				opened.call()))
 
 func show_loot(loot: Dictionary, next: Callable, heading := "You got") -> void:
 	var v := popup()
 	v.add_child(UI.label(heading, 36))
 	var gr := UI.grid(3, 8)
 	gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var prizes: Array = []
 	for f in loot.foods:
-		gr.add_child(UI.icon("f_" + f, 72))
+		var ic := UI.icon("f_" + f, 76)
+		gr.add_child(ic)
+		prizes.append(ic)
 	v.add_child(gr)
 	if loot.skin != "":
 		v.add_child(UI.label("Duplicate skin: extra food!" if loot.duplicate else "NEW SKIN: " + str(loot.skin).capitalize(), 26))
-		v.add_child(UI.icon("pet_" + loot.skin, 130))
-	v.add_child(UI.button("OK", UI.GREEN, next))
+		var sk := UI.icon("pet_%s_joy" % loot.skin, 140)
+		v.add_child(sk)
+		prizes.append(sk)
+	var ok := UI.button("OK", UI.GREEN, next)
+	v.add_child(ok)
+	# i premi saltano fuori uno alla volta
+	for i in prizes.size():
+		var p: Control = prizes[i]
+		p.modulate.a = 0
+		get_tree().create_timer(0.15 + i * 0.3).timeout.connect(func():
+			if not is_instance_valid(p):
+				return
+			p.modulate.a = 1
+			p.pivot_offset = p.size / 2
+			p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.35).from(Vector2(0.1, 0.1)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			Snd.play("pop", 1.0 + i * 0.2)
+			Fx.burst(p.global_position + p.size / 2, UI.YELLOW, 14, 140))
 
 func after_level() -> void:
 	var go := func():
@@ -498,6 +690,8 @@ func popup() -> VBoxContainer:
 	center.add_child(p)
 	var v := UI.vbox(12)
 	p.add_child(v)
+	overlay.modulate.a = 0
+	overlay.create_tween().tween_property(overlay, "modulate:a", 1.0, 0.18)
 	return v
 
 func message(heading: String, body: String, ic: String) -> void:
@@ -564,10 +758,11 @@ func odds_popup() -> void:
 func settings_popup() -> void:
 	var v := popup()
 	v.add_child(UI.label("Settings", 36))
-	for it in [["vibration","Vibration","i_vibe"]]:
+	for it in [["sound","Sounds"],["music","Music"],["vibration","Vibration"]]:
 		v.add_child(UI.button("%s: %s" % [it[1], "ON" if S.d[it[0]] else "OFF"], UI.PAPER, func():
 			S.d[it[0]] = not S.d[it[0]]
 			S.save()
+			Snd.apply()
 			settings_popup()))
 	v.add_child(UI.label("Pet name", 20))
 	var e := LineEdit.new()

@@ -72,7 +72,7 @@ func check() -> void:
 	if val == sol:
 		win()
 	else:
-		mistake.emit()
+		oops(size / 2)
 
 func press(p: Vector2) -> void:
 	var c := cell_at(board(N, N), p)
@@ -81,6 +81,8 @@ func press(p: Vector2) -> void:
 	var i := c.y * N + c.x
 	if not given[i]:
 		val[i] = (val[i] + 1) % 3
+		anim("p%d" % i, 0.25)
+		Snd.play("move", 1.0 + val[i] * 0.2)
 		if val == sol:
 			win()
 
@@ -94,7 +96,7 @@ func _draw() -> void:
 		var col := Color("e3d3b8") if given[i] else UI.PAPER
 		tile(r, col)
 		var m := r.get_center()
-		var k: float = b.c * 0.28
+		var k: float = b.c * 0.28 * bounce("p%d" % i)
 		if val[i] == 1:
 			ball(m, k, Color("ffc62e"))
 		elif val[i] == 2:

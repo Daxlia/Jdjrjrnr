@@ -7,6 +7,7 @@ var offers: Array = []
 var sel := 0
 var score := 0
 var goal := 16
+var placed := -1
 
 func help() -> String:
 	return "Place a stack. Equal tops merge, 8 in a row vanish."
@@ -94,7 +95,14 @@ func press(p: Vector2) -> void:
 				return
 			cells[i] = offers[sel].duplicate()
 			offers[sel] = []
+			placed = i
+			anim("drop", 0.3)
+			Snd.play("move")
+			var before := score
 			settle(i)
+			if score > before:
+				cheer(center(i % W, i / W), UI.YELLOW, 1.3)
+				Fx.word(global_position + center(i % W, i / W), "+%d" % (score - before), UI.YELLOW)
 			note("%d / %d" % [score, goal])
 			if score >= goal:
 				win()
@@ -128,7 +136,7 @@ func _draw() -> void:
 	var r := radius()
 	for i in W * H:
 		hexagon(center(i % W, i / W), r, Color("4a3b73"))
-		stack(center(i % W, i / W) + Vector2(0, 6), r, cells[i])
+		stack(center(i % W, i / W) + Vector2(0, 6 - (40 * (1.0 - bounce("drop")) if i == placed else 0.0)), r, cells[i])
 	for i in offers.size():
 		if i == sel and not offers[i].is_empty():
 			draw_circle(offer_pos(i), 44, Color(1, 0.82, 0.25, 0.35))

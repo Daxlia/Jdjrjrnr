@@ -3,6 +3,8 @@ extends Puzzle
 const ICONS := ["f_apple","f_berry","f_carrot","f_cheese","f_cookie","f_fish","f_donut","f_melon","f_cake","f_honey","f_bread","f_sushi"]
 var tiles: Array = [] # {"p":Vector2,"z":int,"t":int}
 var tray: Array = []
+var fly_from := Rect2()
+var fly_at := -1
 
 func help() -> String:
 	return "Collect three of a kind. Don't fill all seven slots."
@@ -57,10 +59,17 @@ func press(p: Vector2) -> void:
 			best = a
 	if best.is_empty():
 		return
+	fly_from = trect(best)
 	tiles.erase(best)
 	tray.append(best.t)
 	tray.sort()
+	fly_at = tray.rfind(best.t)
+	anim("fly", 0.25)
+	Snd.play("move", 1.0 + tray.count(best.t) * 0.15)
 	if tray.count(best.t) >= 3:
+		fly_at = -1
+		cheer(Vector2(size.x / 2, size.y - 30), UI.YELLOW, 1.4)
+		Fx.icons(global_position + Vector2(size.x / 2, size.y - 40), UI.tex(ICONS[best.t]), 3, 36)
 		for k in 3:
 			tray.erase(best.t)
 	if tiles.is_empty() and tray.is_empty():
@@ -85,5 +94,8 @@ func _draw() -> void:
 		var r := Rect2(o + Vector2(i * w, 0), Vector2(w, w)).grow(-2)
 		draw_rect(r, Color("5e3620"))
 		if i < tray.size():
+			if i == fly_at and prog("fly") < 1.0:
+				var t := prog("fly")
+				r = Rect2(fly_from.position.lerp(r.position, t), fly_from.size.lerp(r.size, t))
 			tile(r, UI.PAPER)
 			draw_texture_rect(UI.tex(ICONS[tray[i]]), r.grow(-3), false)

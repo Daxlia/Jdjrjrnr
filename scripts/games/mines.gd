@@ -43,6 +43,7 @@ func reveal(c: Vector2i) -> void:
 		if open.has(q) or flags.has(q):
 			continue
 		open[q] = true
+		anim("o%d_%d" % [q.x, q.y], 0.25, Vector2(q - c).length() * 0.04)
 		if count(q) == 0:
 			st.append_array(around(q))
 
@@ -67,10 +68,11 @@ func press(p: Vector2) -> void:
 		seed_bombs(c)
 	if bombs.has(c):
 		open[c] = true
-		fail()
+		oops(rect_of(board(n, n), c.x, c.y).get_center())
 		return
 	reveal(c)
-	if open.size() == n * n - bombs.size():
+	cheer(rect_of(board(n, n), c.x, c.y).get_center(), Color("8c78ee"))
+	if open.keys().filter(func(q): return not bombs.has(q)).size() == n * n - bombs.size():
 		win()
 
 func _draw() -> void:
@@ -82,7 +84,8 @@ func _draw() -> void:
 		for x in n:
 			var c := Vector2i(x, y)
 			var r := rect_of(b, x, y)
-			if open.has(c):
+			if open.has(c) and prog("o%d_%d" % [x, y]) > 0:
+				r = grown(r, bounce("o%d_%d" % [x, y]))
 				draw_rect(r, UI.PAPER)
 				if bombs.has(c):
 					draw_texture_rect(UI.tex("g_mines"), r.grow(-2), false)

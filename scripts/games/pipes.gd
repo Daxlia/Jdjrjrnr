@@ -31,13 +31,22 @@ func build() -> void:
 		cells[to] |= 1 << ((d + 2) % 4)
 		seen[to] = true
 		edge.append(to)
+	var goal := cells.duplicate()
 	for t in 10:
+		cells = goal.duplicate()
 		for c in cells:
 			for k in rng.randi_range(0, 3):
 				cells[c] = rot(cells[c])
 		flow()
 		if wet.size() < n * n:
 			break
+	var need := 0
+	for c in cells:
+		var m: int = cells[c]
+		while m != goal[c]:
+			m = rot(m)
+			need += 1
+	budget = need + maxi(6, n * n / 3)
 
 func flow() -> void:
 	wet = {Vector2i.ZERO: true}
@@ -54,10 +63,17 @@ func press(p: Vector2) -> void:
 	var c := cell_at(board(n, n), p)
 	if c.x < 0:
 		return
+	var before := wet.size()
 	cells[c] = rot(cells[c])
+	anim("r%d_%d" % [c.x, c.y], 0.18)
+	Snd.play("move")
 	flow()
+	if wet.size() > before:
+		cheer(rect_of(board(n, n), c.x, c.y).get_center(), Color("3ad0ff"), 0.9 + wet.size() * 0.03)
 	if wet.size() == n * n:
 		win()
+	else:
+		spend()
 
 func _draw() -> void:
 	if not started:
@@ -69,6 +85,9 @@ func _draw() -> void:
 		tile(r, Color("3b4a7a"))
 		var m := r.get_center()
 		var col := Color("3ad0ff") if wet.has(c) else Color("b8c4d8")
+		var spin := (1.0 - prog("r%d_%d" % [c.x, c.y])) * -PI / 2
+		draw_set_transform(m, spin)
+		m = Vector2.ZERO
 		for pass_i in 2:
 			var w: float = b.c * (0.36 if pass_i == 0 else 0.24)
 			var colr := UI.INK if pass_i == 0 else col
@@ -76,4 +95,5 @@ func _draw() -> void:
 				if cells[c] & (1 << d):
 					draw_line(m, m + Vector2(D[d]) * (b.c / 2 - 2), colr, w)
 			draw_circle(m, w * (0.75 if cells[c] in [1, 2, 4, 8] else 0.5), colr)
+		draw_set_transform(Vector2.ZERO)
 	ball(rect_of(b, 0, 0).get_center(), b.c * 0.14, UI.GREEN)

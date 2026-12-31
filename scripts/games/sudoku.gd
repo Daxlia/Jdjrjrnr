@@ -86,15 +86,18 @@ func press(p: Vector2) -> void:
 	var c := cell_at(bd(), p)
 	if c.x >= 0:
 		sel = c.y * 9 + c.x
+		Snd.play("tap")
 		return
 	for k in 9:
 		if pad(k).has_point(p) and sel >= 0 and not given[sel] and val[sel] != sol[sel]:
 			if sol[sel] == k + 1:
 				val[sel] = k + 1
+				anim("p%d" % sel, 0.3)
+				cheer(rect_of(bd(), sel % 9, sel / 9).get_center(), UI.YELLOW, 1.0 + k * 0.05)
 				if val == sol:
 					win()
 			else:
-				mistake.emit()
+				oops(rect_of(bd(), sel % 9, sel / 9).get_center())
 
 func _draw() -> void:
 	if not started:
@@ -111,7 +114,7 @@ func _draw() -> void:
 				col = UI.YELLOW
 		draw_rect(r, col)
 		if val[i]:
-			text(r, str(val[i]), int(b.c * 0.75), UI.INK if given[i] else Color("3a57c9"))
+			text(r, str(val[i]), maxi(1, int(b.c * 0.75 * bounce("p%d" % i))), UI.INK if given[i] else Color("3a57c9"))
 	for k in [3, 6]:
 		draw_line(b.o + Vector2(k * b.c, 0), b.o + Vector2(k * b.c, 9 * b.c), UI.INK, 4)
 		draw_line(b.o + Vector2(0, k * b.c), b.o + Vector2(9 * b.c, k * b.c), UI.INK, 4)

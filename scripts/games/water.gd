@@ -5,6 +5,7 @@ var tubes: Array = []
 var cap := 4
 var sel := -1
 var history: Array = []
+var fly := {}
 
 func help() -> String:
 	if mode == "bubble":
@@ -26,12 +27,15 @@ func build() -> void:
 			tubes.append(bag.slice(c * cap, (c + 1) * cap))
 		tubes.append([])
 		tubes.append([])
-		if not solved(tubes) and solvable(tubes):
+		var depth := solvable(tubes)
+		if not solved(tubes) and depth > 0:
+			budget = maxi(depth + 4, n * cap)
 			return
 	# riserva: mescolamento leggero, sempre risolvibile
 	tubes = [[0,1,0,1],[1,0,1,0],[],[]]
 	if cap == 3:
 		tubes = [[0,1,0],[1,0,1],[],[]]
+	budget = 14
 
 func solved(t: Array) -> bool:
 	for a in t:
@@ -57,15 +61,17 @@ func pour(t: Array, a: int, b: int, n: int) -> void:
 	for i in n:
 		t[b].append(t[a].pop_back())
 
-func solvable(start_state: Array) -> bool:
+## Lunghezza di una soluzione trovata, -1 se non ne trova.
+func solvable(start_state: Array) -> int:
 	var seen := {}
-	var stack := [start_state.duplicate(true)]
+	var stack := [[start_state.duplicate(true), 0]]
 	var nodes := 0
 	while not stack.is_empty() and nodes < 6000:
-		var t: Array = stack.pop_back()
+		var top: Array = stack.pop_back()
+		var t: Array = top[0]
 		nodes += 1
 		if solved(t):
-			return true
+			return top[1]
 		for a in t.size():
 			if t[a].size() == cap and t[a].count(t[a][0]) == cap:
 				continue
@@ -80,8 +86,8 @@ func solvable(start_state: Array) -> bool:
 				var key := "".join(keys)
 				if not seen.has(key):
 					seen[key] = true
-					stack.append(u)
-	return false
+					stack.append([u, top[1] + 1])
+	return -1
 
 func tube_rect(i: int) -> Rect2:
 	var per := int(ceil(tubes.size() / 2.0)) if tubes.size() > 6 else tubes.size()
@@ -114,9 +120,17 @@ func press(p: Vector2) -> void:
 				if n > 0:
 					history.append(tubes.duplicate(true))
 					pour(tubes, sel, i, n)
+					fly = {"a": sel, "b": i, "n": n}
+					anim("fly", 0.3)
+					Snd.play("move", 0.9 + tubes[i].size() * 0.1)
 					sel = -1
+					if tubes[i].size() == cap and tubes[i].count(tubes[i][0]) == cap:
+						cheer(tube_rect(i).get_center(), PAL[tubes[i][0]], 1.3)
+						Fx.word(global_position + tube_rect(i).position, "NICE!", UI.YELLOW)
 					if solved(tubes):
 						win()
+					else:
+						spend()
 				else:
 					sel = -1 if sel == i or tubes[i].is_empty() else i
 
@@ -137,6 +151,12 @@ func _draw() -> void:
 		for k in tubes[i].size():
 			var col: Color = PAL[tubes[i][k]]
 			var y: float = r.end.y - 5 - (k + 1) * u
+			var keep := r.position.x
+			var t := prog("fly")
+			if t < 1.0 and fly.get("b", -1) == i and k >= tubes[i].size() - fly.n:
+				var from := tube_rect(fly.a)
+				r.position.x = lerpf(from.position.x, keep, t)
+				y = lerpf(from.position.y - u, y, t) - sin(t * PI) * 60
 			if mode == "water":
 				draw_rect(Rect2(r.position.x + 5, y, r.size.x - 10, u), col)
 				draw_rect(Rect2(r.position.x + 5, y, r.size.x - 10, 4), col.lightened(0.35))
@@ -148,3 +168,4 @@ func _draw() -> void:
 				tile(Rect2(r.position.x + 4, y + 3, r.size.x - 8, u - 5), Color("6b5b7a") if hidden else col)
 				if hidden:
 					text(Rect2(r.position.x, y, r.size.x, u), "?", 24, UI.PAPER)
+			r.position.x = keep

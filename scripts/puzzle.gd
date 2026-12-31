@@ -10,6 +10,12 @@ var rng := RandomNumberGenerator.new()
 var done := false
 var started := false # niente disegno prima che il livello esista
 var status := ""
+var budget := -1 # mosse rimaste, -1 = senza limite
+var budget_name := "Moves"
+var reason := "No more space"
+var touched := false
+var anims := {}
+var bad_at := Vector2.ZERO
 const PAL := [Color("f2455b"), Color("3aa7f0"), Color("ffd23f"), Color("8bd646"), Color("b06cff"),
 	Color("ff8a3d"), Color("ff86b0"), Color("2fbf9f"), Color("a96a3c"), Color("c9d1e6")]
 
@@ -19,7 +25,54 @@ func start(lv: int, seed_value: int) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	build()
 	started = true
+	changed.emit()
+	modulate.a = 0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
 	queue_redraw()
+
+## Avvia un'animazione; prog() va da 0 a 1 (con un piccolo rimbalzo se serve).
+func anim(key: String, dur: float, delay := 0.0) -> void:
+	anims[key] = [Time.get_ticks_msec() + int(delay * 1000), dur * 1000.0]
+
+func prog(key: String) -> float:
+	if not anims.has(key):
+		return 1.0
+	return clampf((Time.get_ticks_msec() - anims[key][0]) / anims[key][1], 0.0, 1.0)
+
+func bounce(key: String) -> float:
+	var t := prog(key) - 1.0
+	return 1.0 + 2.7 * t * t * t + 1.7 * t * t
+
+func grown(r: Rect2, k: float) -> Rect2:
+	return Rect2(r.get_center() - r.size * k / 2, r.size * k)
+
+func _process(_dt: float) -> void:
+	if anims.is_empty():
+		return
+	for k in anims.keys():
+		if prog(k) >= 1.0:
+			anims.erase(k)
+	queue_redraw()
+
+func cheer(at: Vector2, col: Color, pitch := 1.0) -> void:
+	Snd.play("pop", pitch)
+	Fx.burst(global_position + at, col, 10, 160)
+
+## Errore: costa un cuore.
+func oops(at: Vector2) -> void:
+	Fx.burst(global_position + at, UI.RED, 16)
+	bad_at = global_position + at
+	mistake.emit()
+
+## Consuma una mossa; a zero la partita e' persa.
+func spend() -> void:
+	if budget < 0 or done:
+		return
+	budget -= 1
+	changed.emit()
+	if budget <= 0:
+		reason = "Out of %s" % budget_name.to_lower()
+		fail()
 
 func build() -> void:
 	pass
@@ -45,6 +98,7 @@ func _gui_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
+			touched = true
 			press(e.position)
 		else:
 			release(e.position)

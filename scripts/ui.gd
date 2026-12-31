@@ -66,8 +66,20 @@ static func button(text: String, bg: Color, cb: Callable, size := 24, height := 
 	for st in ["normal","hover","disabled"]:
 		b.add_theme_stylebox_override(st, box(bg))
 	b.add_theme_stylebox_override("pressed", box(bg.darkened(0.12), 14, false))
+	juice(b)
 	b.pressed.connect(cb)
 	return b
+
+## Il bottone si schiaccia e rimbalza, con un click.
+static func juice(b: Button) -> void:
+	b.button_down.connect(func():
+		b.pivot_offset = b.size / 2
+		b.create_tween().tween_property(b, "scale", Vector2(0.93, 0.93), 0.06)
+		var snd = b.get_tree().root.get_node_or_null("Snd")
+		if snd:
+			snd.play("tap"))
+	b.button_up.connect(func():
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
 static func panel(bg := PAPER) -> PanelContainer:
 	var p := PanelContainer.new()
