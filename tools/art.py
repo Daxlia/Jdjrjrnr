@@ -2,7 +2,7 @@ import random, math
 from PIL import Image, ImageDraw
 random.seed(7)
 import os
-OUT=os.path.dirname(os.path.abspath(__file__))
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','art')
 def hx(c): c=c.lstrip('#'); return tuple(int(c[i:i+2],16) for i in (0,2,4))
 def mix(a,b,t): return tuple(int(a[i]*(1-t)+b[i]*t) for i in range(3))
 INK=(46,28,52)
